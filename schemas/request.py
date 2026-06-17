@@ -2,12 +2,32 @@
 
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+# Pre-filled Swagger / Try-it-out body — uses bundled data/sample_movement.csv.
+MOCK_WAREHOUSE_REPORT_REQUEST: dict[str, object] = {
+    "warehouse_id": "DM-WH-042",
+    "period": "last_30_days",
+    "use_sample_data": True,
+}
 
 
 class WarehouseReportRequest(BaseModel):
-    warehouse_id: str = Field(..., min_length=1, examples=["DM-WH-042"])
-    period: str = Field(default="last_30_days", examples=["last_30_days", "last_7_days"])
+    model_config = ConfigDict(
+        json_schema_extra={"example": MOCK_WAREHOUSE_REPORT_REQUEST},
+    )
+
+    warehouse_id: str = Field(
+        default="DM-WH-042",
+        min_length=1,
+        description="Warehouse identifier (any value works with sample data).",
+        examples=["DM-WH-042"],
+    )
+    period: str = Field(
+        default="last_30_days",
+        description="Analysis window label passed to agents.",
+        examples=["last_30_days", "last_7_days"],
+    )
     use_sample_data: bool = Field(
         default=True,
         description="Use bundled synthetic CSV when no file_path is provided.",

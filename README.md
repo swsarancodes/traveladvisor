@@ -91,6 +91,33 @@ chmod +x run.sh
 
 Open **http://localhost:8000/docs**
 
+## Swagger UI
+
+Swagger at `/docs` lists **POST endpoints only** — focused on report and agent calls.
+
+### Try it out with bundled sample data (no upload)
+
+JSON endpoints pre-fill a working request body:
+
+```json
+{
+  "warehouse_id": "DM-WH-042",
+  "period": "last_30_days",
+  "use_sample_data": true
+}
+```
+
+Open any JSON endpoint (e.g. `POST /report` or `POST /agents/velocity`), click **Try it out**, then **Execute**. This uses `data/sample_movement.csv` on the server.
+
+### Try it out with your own CSV/Excel
+
+Use any endpoint ending in `/upload`:
+
+1. Click **Try it out**
+2. Choose your `.csv`, `.xlsx`, or `.xls` file
+3. Leave `warehouse_id` and `period` as defaults (or change them)
+4. Click **Execute**
+
 ## CrofAI Integration
 
 Uses the [OpenAI Python SDK](https://github.com/openai/openai-python) with CrofAI's compatible endpoint:
@@ -115,8 +142,6 @@ curl https://crof.ai/usage_api/ \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
 
-Or via this API: `GET /usage`
-
 ### List models
 
 ```bash
@@ -124,21 +149,22 @@ curl https://crof.ai/v1/models \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
 
-Or via this API: `GET /models`
-
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/models` | List CrofAI models |
-| `GET` | `/usage` | Account credits & request quota |
-| `POST` | `/report` | Full report using sample data or `file_path` |
-| `POST` | `/report/upload` | Upload CSV/Excel + generate report |
-| `POST` | `/agents/velocity` | VelocityAnalyzer only |
-| `POST` | `/agents/slot-guard` | SlotGuard only |
-| `POST` | `/agents/pick-path` | PickPathOptimizer only |
-| `POST` | `/agents/expiry` | ExpiryWatch only |
-| `POST` | `/agents/slot-planner` | SlotPlanner only |
+| `POST` | `/report` | Full report — bundled sample data or server `file_path` (JSON) |
+| `POST` | `/report/upload` | Upload CSV/Excel — all 5 agents analyze your file |
+| `POST` | `/agents/velocity` | VelocityAnalyzer — bundled sample or `file_path` (JSON) |
+| `POST` | `/agents/velocity/upload` | VelocityAnalyzer — your uploaded file |
+| `POST` | `/agents/slot-guard` | SlotGuard — bundled sample or `file_path` (JSON) |
+| `POST` | `/agents/slot-guard/upload` | SlotGuard — your uploaded file |
+| `POST` | `/agents/pick-path` | PickPathOptimizer — bundled sample or `file_path` (JSON) |
+| `POST` | `/agents/pick-path/upload` | PickPathOptimizer — your uploaded file |
+| `POST` | `/agents/expiry` | ExpiryWatch — bundled sample or `file_path` (JSON) |
+| `POST` | `/agents/expiry/upload` | ExpiryWatch — your uploaded file |
+| `POST` | `/agents/slot-planner` | SlotPlanner — bundled sample or `file_path` (JSON) |
+| `POST` | `/agents/slot-planner/upload` | SlotPlanner — your uploaded file |
 
 ### Example: report with bundled synthetic data
 
@@ -149,6 +175,15 @@ POST /report
   "period": "last_30_days",
   "use_sample_data": true
 }
+```
+
+### Example: single agent with your CSV
+
+```bash
+curl -X POST http://localhost:8000/agents/velocity/upload \
+  -F "file=@data/sample_movement.csv" \
+  -F "warehouse_id=DM-WH-042" \
+  -F "period=last_30_days"
 ```
 
 ## OpenCode Integration

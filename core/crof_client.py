@@ -6,6 +6,7 @@ import json
 import re
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from typing import Any
 
 from openai import OpenAI
@@ -51,16 +52,38 @@ class CrofClient:
             params["reasoning_effort"] = self.reasoning_effort
         return params
 
+    def _iter_stream_chunks(self, completion: Any) -> Iterator[str]:
+        for chunk in completion:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if not delta:
+                continue
+            reasoning = getattr(delta, "reasoning_content", None)
+            if reasoning:
+                yield reasoning
+            if delta.content:
+                yield delta.content
+
     def _collect_content(self, completion: Any) -> str:
         if not self.stream:
             return completion.choices[0].message.content or ""
+        return "".join(self._iter_stream_chunks(completion))
 
-        chunks: list[str] = []
-        for chunk in completion:
-            delta = chunk.choices[0].delta
-            if delta and delta.content:
-                chunks.append(delta.content)
-        return "".join(chunks)
+    def stream_chat(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        stream: bool = True,
+    ) -> Iterator[str]:
+        """Yield CrofAI response tokens as they arrive (stream=True)."""
+        if not self._client:
+            raise RuntimeError("CROFAI_API_KEY is not configured")
+
+        params = self._completion_params(messages)
+        params["stream"] = stream
+        completion = self._client.chat.completions.create(**params)
+        yield from self._iter_stream_chunks(completion)
 
     def synthesize(self, system_prompt: str, user_prompt: str) -> dict[str, str | list[str]]:
         if not self._client:
