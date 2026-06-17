@@ -2,7 +2,7 @@
 
 > *Five independent AI scouts. One daily slotting report. Powered by CrofAI.*
 
-Warehouse Slotting Optimizer is a **multi-agent LLM platform** for warehouse managers. Submit inventory movement data (CSV/Excel or bundled synthetic sample) and five specialist agents analyze velocity, misplaced stock, pick paths, expiry risk, and re-slot recommendations.
+Warehouse Slotting Optimizer is a **multi-agent LLM platform** for warehouse managers. Upload inventory movement data (CSV/Excel) and five specialist agents analyze velocity, misplaced stock, pick paths, expiry risk, and re-slot recommendations.
 
 Used in the style of daily slotting reviews at large retail warehouses (D-Mart, Amazon FC operations).
 
@@ -73,8 +73,15 @@ Creates `data/sample_movement.csv` and `data/sample_movement.xlsx` with intentio
 
 ```bash
 cp .env.example .env
-# Set CROFAI_API_KEY from https://crof.ai
 ```
+
+Edit `.env` and set your CrofAI key (required for agent analysis):
+
+```env
+CROFAI_API_KEY=your_key_from_https://crof.ai
+```
+
+`.env` is gitignored — it is not pushed to the remote. Copy from `.env.example` on each machine.
 
 ### 4. Run
 
@@ -93,28 +100,10 @@ Open **http://localhost:8000/docs**
 
 ## Swagger UI
 
-Swagger at `/docs` lists **POST endpoints only** — focused on report and agent calls.
+Swagger at `/docs` lists **upload-only POST endpoints**. Every call requires a CSV or Excel file.
 
-### Try it out with bundled sample data (no upload)
-
-JSON endpoints pre-fill a working request body:
-
-```json
-{
-  "warehouse_id": "DM-WH-042",
-  "period": "last_30_days",
-  "use_sample_data": true
-}
-```
-
-Open any JSON endpoint (e.g. `POST /report` or `POST /agents/velocity`), click **Try it out**, then **Execute**. This uses `data/sample_movement.csv` on the server.
-
-### Try it out with your own CSV/Excel
-
-Use any endpoint ending in `/upload`:
-
-1. Click **Try it out**
-2. Choose your `.csv`, `.xlsx`, or `.xls` file
+1. Click **Try it out** on any endpoint
+2. Choose your `.csv`, `.xlsx`, or `.xls` file (or use `data/sample_movement.csv` for a quick test)
 3. Leave `warehouse_id` and `period` as defaults (or change them)
 4. Click **Execute**
 
@@ -151,30 +140,40 @@ curl https://crof.ai/v1/models \
 
 ## API Endpoints
 
+Swagger at `/docs` shows **upload POST routes only**. `GET /health` is available for monitoring but hidden from Swagger.
+
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/report` | Full report — bundled sample data or server `file_path` (JSON) |
+| `GET` | `/health` | Service health check (not shown in Swagger) |
 | `POST` | `/report/upload` | Upload CSV/Excel — all 5 agents analyze your file |
-| `POST` | `/agents/velocity` | VelocityAnalyzer — bundled sample or `file_path` (JSON) |
 | `POST` | `/agents/velocity/upload` | VelocityAnalyzer — your uploaded file |
-| `POST` | `/agents/slot-guard` | SlotGuard — bundled sample or `file_path` (JSON) |
 | `POST` | `/agents/slot-guard/upload` | SlotGuard — your uploaded file |
-| `POST` | `/agents/pick-path` | PickPathOptimizer — bundled sample or `file_path` (JSON) |
 | `POST` | `/agents/pick-path/upload` | PickPathOptimizer — your uploaded file |
-| `POST` | `/agents/expiry` | ExpiryWatch — bundled sample or `file_path` (JSON) |
 | `POST` | `/agents/expiry/upload` | ExpiryWatch — your uploaded file |
-| `POST` | `/agents/slot-planner` | SlotPlanner — bundled sample or `file_path` (JSON) |
 | `POST` | `/agents/slot-planner/upload` | SlotPlanner — your uploaded file |
 
-### Example: report with bundled synthetic data
+### Health check
+
+```bash
+curl http://localhost:8000/health
+```
 
 ```json
-POST /report
 {
-  "warehouse_id": "DM-WH-042",
-  "period": "last_30_days",
-  "use_sample_data": true
+  "status": "ok",
+  "service": "warehouse-slotting",
+  "version": "0.2.0",
+  "crofai_configured": true
 }
+```
+
+### Example: full report with your CSV
+
+```bash
+curl -X POST http://localhost:8000/report/upload \
+  -F "file=@data/sample_movement.csv" \
+  -F "warehouse_id=DM-WH-042" \
+  -F "period=last_30_days"
 ```
 
 ### Example: single agent with your CSV
