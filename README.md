@@ -140,11 +140,11 @@ curl https://crof.ai/v1/models \
 
 ## API Endpoints
 
-Swagger at `/docs` shows **upload POST routes only**. `GET /health` is available for monitoring but hidden from Swagger.
+Swagger at `/docs` shows upload POST routes plus `GET /health` for monitoring.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/health` | Service health check (not shown in Swagger) |
+| `GET` | `/health` | Service health check |
 | `POST` | `/report/upload` | Upload CSV/Excel — all 5 agents analyze your file |
 | `POST` | `/agents/velocity/upload` | VelocityAnalyzer — your uploaded file |
 | `POST` | `/agents/slot-guard/upload` | SlotGuard — your uploaded file |

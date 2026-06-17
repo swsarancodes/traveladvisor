@@ -69,7 +69,7 @@ async def root() -> RedirectResponse:
     return RedirectResponse(url="/docs")
 
 
-@app.get("/health", include_in_schema=False)
+@app.get("/health", tags=["system"], summary="Health check")
 async def health() -> dict:
     settings = get_settings()
     return {
