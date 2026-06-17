@@ -1,0 +1,31 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "CrofAI": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "CrofAI",
+      "options": {
+        "baseURL": "https://crof.ai/v1",
+        "apiKey": "API_KEY_HERE"
+      },
+      "models": {
+        "kimi-k2.5-lightning": {
+          "name": "CrofAI: kimi-k2.5-lightning",
+          "limit": { "context": 131072, "output": 32768 }
+        },
+        "kimi-k2.5": {
+          "name": "CrofAI: kimi-k2.5",
+          "limit": { "context": 262144, "output": 262144 }
+        },
+        "deepseek-v4-flash": {
+          "name": "CrofAI: deepseek-v4-flash",
+          "limit": { "context": 1000000, "output": 131072 }
+        },
+        "glm-4.7-flash": {
+          "name": "CrofAI: glm-4.7-flash",
+          "limit": { "context": 202752, "output": 131072 }
+        }
+      }
+    }
+  }
+}

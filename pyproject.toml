@@ -1,13 +1,13 @@
 [project]
 name = "warehouse-slotting"
 version = "0.2.0"
-description = "Warehouse Slotting Optimization — Groq-powered multi-agent LLM report API"
+description = "Warehouse Slotting Optimization — CrofAI-powered multi-agent LLM report API"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
-    "groq>=0.13.0",
+    "openai>=1.60.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.6.0",
     "python-dotenv>=1.0.0",

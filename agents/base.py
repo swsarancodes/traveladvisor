@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from core.config import get_settings
-from core.groq_client import get_groq_client
+from core.crof_client import get_crof_client
 from core.utils import build_error_response, format_context_for_llm
 from schemas.response import AgentResponse, utc_now
 
@@ -40,13 +40,13 @@ async def run_llm_agent(
     context: dict[str, Any],
 ) -> AgentResponse:
     settings = get_settings()
-    groq = get_groq_client()
+    crof = get_crof_client()
 
-    if not groq.available:
+    if not crof.available:
         return build_error_response(
             agent_name,
             warehouse_id,
-            "GROQ_API_KEY is not configured",
+            "CROFAI_API_KEY is not configured",
         )
 
     user_prompt = (
@@ -56,7 +56,7 @@ async def run_llm_agent(
     )
 
     try:
-        synthesis = groq.synthesize(system_prompt, user_prompt)
+        synthesis = crof.synthesize(system_prompt, user_prompt)
     except Exception as exc:
         return build_error_response(agent_name, warehouse_id, str(exc))
 
@@ -79,5 +79,5 @@ async def run_llm_agent(
         insights=str(synthesis.get("insights", "")),
         recommendations=[str(item) for item in synthesis.get("recommendations", [])],
         tips=[str(item) for item in synthesis.get("tips", [])],
-        sources=[f"Groq {settings.groq_model} (LLM-only analysis)"],
+        sources=[f"CrofAI {settings.crofai_model} (LLM-only analysis)"],
     )

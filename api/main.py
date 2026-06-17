@@ -14,7 +14,8 @@ from agents.pick_path_optimizer import run_pick_path_optimizer
 from agents.slot_guard import run_slot_guard
 from agents.slot_planner import run_slot_planner
 from agents.velocity_analyzer import run_velocity_analyzer
-from core.config import SAMPLE_CSV, SAMPLE_XLSX, get_settings
+from core.config import CROF_BASE_URL, SAMPLE_CSV, SAMPLE_XLSX, get_settings
+from core.crof_client import get_crof_client
 from core.pipeline import (
     build_report,
     build_report_from_upload,
@@ -28,7 +29,7 @@ APP_VERSION = "0.2.0"
 
 app = FastAPI(
     title="Warehouse Slotting Optimizer",
-    description="Groq-powered multi-agent warehouse slotting report — LLM-only, CSV/Excel input.",
+    description="CrofAI-powered multi-agent warehouse slotting report — LLM-only, CSV/Excel input.",
     version=APP_VERSION,
 )
 
@@ -53,7 +54,9 @@ async def health() -> dict:
         "status": "ok",
         "service": "warehouse-slotting",
         "version": APP_VERSION,
-        "groq_configured": bool(settings.groq_api_key),
+        "crofai_configured": bool(settings.crofai_api_key),
+        "crofai_model": settings.crofai_model,
+        "crofai_base_url": CROF_BASE_URL,
         "sample_csv_exists": SAMPLE_CSV.exists(),
         "sample_xlsx_exists": SAMPLE_XLSX.exists(),
         "agents": [
@@ -64,6 +67,30 @@ async def health() -> dict:
             "slot_planner",
         ],
     }
+
+
+@app.get("/models", tags=["crofai"])
+async def list_models() -> dict:
+    """Proxy CrofAI /v1/models — list available models."""
+    crof = get_crof_client()
+    if not crof.available:
+        raise HTTPException(status_code=503, detail="CROFAI_API_KEY is not configured")
+    try:
+        return crof.list_models()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/usage", tags=["crofai"])
+async def usage() -> dict:
+    """Proxy CrofAI /usage_api/ — remaining credits and daily requests."""
+    crof = get_crof_client()
+    if not crof.available:
+        raise HTTPException(status_code=503, detail="CROFAI_API_KEY is not configured")
+    try:
+        return crof.get_usage()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.post(

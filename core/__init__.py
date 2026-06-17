@@ -1,1 +1,1 @@
-"""Travel Advisor core utilities and Groq client."""
+"""Warehouse slotting core utilities and CrofAI client."""

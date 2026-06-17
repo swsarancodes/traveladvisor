@@ -1,6 +1,6 @@
 # Warehouse Slotting Optimizer
 
-> *Five independent AI scouts. One daily slotting report. Built on Groq speed.*
+> *Five independent AI scouts. One daily slotting report. Powered by CrofAI.*
 
 Warehouse Slotting Optimizer is a **multi-agent LLM platform** for warehouse managers. Submit inventory movement data (CSV/Excel or bundled synthetic sample) and five specialist agents analyze velocity, misplaced stock, pick paths, expiry risk, and re-slot recommendations.
 
@@ -16,12 +16,13 @@ Warehouse Manager → API / file upload
 Velocity  SlotGuard  PickPath   ExpiryWatch  SlotPlanner
 Analyzer
          ↓
-    Groq LLM (shared model) → unified slotting report
+    CrofAI LLM (kimi-k2.5-lightning) → unified slotting report
 ```
 
 **Key principles:**
 - Agents are 100% independent — no shared state, no inter-agent communication
-- **LLM-only** — no external weather/news/geo APIs; only `GROQ_API_KEY` required
+- **LLM-only** — only `CROFAI_API_KEY` required (OpenAI-compatible API)
+- Default model: **kimi-k2.5-lightning** via `https://crof.ai/v1`
 - CSV/Excel parsed in Python, summarized, then passed to each agent
 - Synthetic demo data generated via script (no real WMS connection needed)
 
@@ -41,11 +42,12 @@ Analyzer
 travel-advisor/
 ├── agents/                 # 5 LLM-only warehouse agents
 ├── api/                    # FastAPI routes
-├── core/                   # Groq client, parser, preprocessing, pipeline
+├── core/                   # CrofAI client, parser, preprocessing, pipeline
 ├── schemas/                # Pydantic models
 ├── scripts/                # Synthetic data generator
 ├── data/                   # Generated sample_movement.csv / .xlsx
-├── .env                    # GROQ_API_KEY (copy from .env.example)
+├── opencode.json           # OpenCode CrofAI provider config
+├── .env                    # CROFAI_API_KEY (copy from .env.example)
 ├── pyproject.toml          # uv package manager
 └── run.ps1 / run.sh        # Startup scripts
 ```
@@ -71,7 +73,7 @@ Creates `data/sample_movement.csv` and `data/sample_movement.xlsx` with intentio
 
 ```bash
 cp .env.example .env
-# Set GROQ_API_KEY
+# Set CROFAI_API_KEY from https://crof.ai
 ```
 
 ### 4. Run
@@ -89,10 +91,47 @@ chmod +x run.sh
 
 Open **http://localhost:8000/docs**
 
+## CrofAI Integration
+
+Uses the [OpenAI Python SDK](https://github.com/openai/openai-python) with CrofAI's compatible endpoint:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://crof.ai/v1",
+    api_key="your-api-key",
+)
+response = client.chat.completions.create(
+    model="kimi-k2.5-lightning",
+    messages=[{"role": "user", "content": "Hello!"}],
+)
+```
+
+### Check usage
+
+```bash
+curl https://crof.ai/usage_api/ \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+Or via this API: `GET /usage`
+
+### List models
+
+```bash
+curl https://crof.ai/v1/models \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+Or via this API: `GET /models`
+
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| `GET` | `/models` | List CrofAI models |
+| `GET` | `/usage` | Account credits & request quota |
 | `POST` | `/report` | Full report using sample data or `file_path` |
 | `POST` | `/report/upload` | Upload CSV/Excel + generate report |
 | `POST` | `/agents/velocity` | VelocityAnalyzer only |
@@ -112,12 +151,15 @@ POST /report
 }
 ```
 
-### Example: upload your own file
+## OpenCode Integration
 
+An `opencode.json` is included for [OpenCode](https://opencode.ai) with CrofAI as provider. Set your key:
+
+```bash
+export CROFAI_API_KEY="your-api-key-here"
 ```
-POST /report/upload
-Form: warehouse_id=DM-WH-042, period=last_30_days, file=<movement.csv>
-```
+
+Then run `opencode` and select **kimi-k2.5-lightning**.
 
 ## Supported CSV/Excel Columns
 

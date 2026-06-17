@@ -12,6 +12,7 @@ ENV_FILE = PROJECT_ROOT / ".env"
 DATA_DIR = PROJECT_ROOT / "data"
 SAMPLE_CSV = DATA_DIR / "sample_movement.csv"
 SAMPLE_XLSX = DATA_DIR / "sample_movement.xlsx"
+CROF_BASE_URL = "https://crof.ai/v1"
 
 load_dotenv(ENV_FILE)
 
@@ -23,13 +24,13 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    groq_api_key: str = ""
-    groq_model: str = "openai/gpt-oss-120b"
-    groq_temperature: float = 1.0
-    groq_max_completion_tokens: int = 8192
-    groq_top_p: float = 1.0
-    groq_reasoning_effort: Literal["low", "medium", "high"] = "medium"
-    groq_stream: bool = False
+    crofai_api_key: str = ""
+    crofai_model: str = "kimi-k2.5-lightning"
+    crofai_temperature: float = 1.0
+    crofai_max_tokens: int = 8192
+    crofai_top_p: float = 1.0
+    crofai_reasoning_effort: Literal["none", "low", "medium", "high"] = "medium"
+    crofai_stream: bool = False
 
     api_host: str = "0.0.0.0"
     api_port: int = 8000
