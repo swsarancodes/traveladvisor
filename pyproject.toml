@@ -1,17 +1,19 @@
 [project]
-name = "travel-advisor"
-version = "0.1.0"
-description = "Travel Advisor — Groq-powered multi-agent travel intelligence API"
+name = "warehouse-slotting"
+version = "0.2.0"
+description = "Warehouse Slotting Optimization — Groq-powered multi-agent LLM report API"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "groq>=0.13.0",
-    "httpx>=0.28.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.6.0",
     "python-dotenv>=1.0.0",
+    "python-multipart>=0.0.9",
+    "pandas>=2.2.0",
+    "openpyxl>=3.1.0",
 ]
 
 [project.optional-dependencies]
@@ -21,12 +23,15 @@ dev = [
     "ruff>=0.8.0",
 ]
 
+[project.scripts]
+generate-sample-data = "scripts.generate_synthetic_data:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["agents", "api", "core", "schemas"]
+packages = ["agents", "api", "core", "schemas", "scripts"]
 
 [dependency-groups]
 dev = [

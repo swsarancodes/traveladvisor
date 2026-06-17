@@ -1,28 +1,34 @@
-"""FastAPI app — one route per external data API."""
+"""FastAPI app — warehouse slotting optimization with LLM-only agents."""
 
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from agents.pulse import run_pulse
-from agents.spotlight import run_spotlight
-from agents.terrafacts import run_terrafacts
-from agents.trendvoyage import run_trendvoyage
-from agents.weather_guard import run_weather_guard
-from core.config import get_settings
-from schemas.request import TripRequest
-from schemas.response import AgentResponse
+from agents.expiry_watch import run_expiry_watch
+from agents.pick_path_optimizer import run_pick_path_optimizer
+from agents.slot_guard import run_slot_guard
+from agents.slot_planner import run_slot_planner
+from agents.velocity_analyzer import run_velocity_analyzer
+from core.config import SAMPLE_CSV, SAMPLE_XLSX, get_settings
+from core.pipeline import (
+    build_report,
+    build_report_from_upload,
+    load_context_from_request,
+    save_upload_temp,
+)
+from schemas.request import WarehouseReportRequest
+from schemas.response import AgentResponse, WarehouseReportResponse
 
-APP_VERSION = "0.1.7"
+APP_VERSION = "0.2.0"
 
 app = FastAPI(
-    title="Travel Advisor",
-    description="Groq-powered travel intelligence — one endpoint per data provider.",
+    title="Warehouse Slotting Optimizer",
+    description="Groq-powered multi-agent warehouse slotting report — LLM-only, CSV/Excel input.",
     version=APP_VERSION,
 )
 
@@ -45,65 +51,90 @@ async def health() -> dict:
     settings = get_settings()
     return {
         "status": "ok",
-        "service": "travel-advisor",
+        "service": "warehouse-slotting",
         "version": APP_VERSION,
-        "endpoints": [
-            {"path": "/openweather", "agent": "WeatherGuard", "api": "OpenWeather 2.5"},
-            {"path": "/restcountries", "agent": "TerraFacts", "api": "REST Countries v5"},
-            {"path": "/geoapify", "agent": "Spotlight", "api": "Geoapify Places"},
-            {"path": "/tinyfish", "agent": "TrendVoyage", "api": "TinyFish Search"},
-            {"path": "/newsapi", "agent": "Pulse", "api": "NewsAPI", "live": True},
-        ],
-        "newsapi_configured": bool(settings.newsapi_key),
         "groq_configured": bool(settings.groq_api_key),
+        "sample_csv_exists": SAMPLE_CSV.exists(),
+        "sample_xlsx_exists": SAMPLE_XLSX.exists(),
+        "agents": [
+            "velocity_analyzer",
+            "slot_guard",
+            "pick_path_optimizer",
+            "expiry_watch",
+            "slot_planner",
+        ],
     }
 
 
 @app.post(
-    "/openweather",
-    response_model=AgentResponse,
-    summary="WeatherGuard",
-    description="Weather forecast and packing tips via OpenWeather API.",
+    "/report",
+    response_model=WarehouseReportResponse,
+    summary="Full slotting report (all 5 agents)",
+    description="Analyze bundled synthetic data or a server-side CSV/Excel path.",
 )
-async def openweather(request: TripRequest) -> AgentResponse:
-    return await run_weather_guard(request)
+async def report(request: WarehouseReportRequest) -> WarehouseReportResponse:
+    try:
+        return await build_report(request)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post(
-    "/restcountries",
-    response_model=AgentResponse,
-    summary="TerraFacts",
-    description="Country facts and culture via REST Countries API.",
+    "/report/upload",
+    response_model=WarehouseReportResponse,
+    summary="Upload CSV/Excel and generate report",
 )
-async def restcountries(request: TripRequest) -> AgentResponse:
-    return await run_terrafacts(request)
+async def report_upload(
+    warehouse_id: str = Form(..., examples=["DM-WH-042"]),
+    period: str = Form(default="last_30_days"),
+    file: UploadFile = File(...),
+) -> WarehouseReportResponse:
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in {".csv", ".xlsx", ".xls"}:
+        raise HTTPException(status_code=400, detail="Upload a .csv, .xlsx, or .xls file")
+
+    content = await file.read()
+    temp_path = save_upload_temp(content, suffix)
+    try:
+        return await build_report_from_upload(warehouse_id, period, temp_path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        temp_path.unlink(missing_ok=True)
 
 
-@app.post(
-    "/geoapify",
-    response_model=AgentResponse,
-    summary="Spotlight",
-    description="Attractions and POIs near destination via Geoapify API.",
-)
-async def geoapify(request: TripRequest) -> AgentResponse:
-    return await run_spotlight(request)
+async def _run_single_agent(agent_runner, request: WarehouseReportRequest) -> AgentResponse:
+    try:
+        context, _ = load_context_from_request(request)
+        return await agent_runner(request.warehouse_id, request.period, context)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@app.post(
-    "/tinyfish",
-    response_model=AgentResponse,
-    summary="TrendVoyage",
-    description="Trending travel tips and itineraries via TinyFish Search API.",
-)
-async def tinyfish(request: TripRequest) -> AgentResponse:
-    return await run_trendvoyage(request)
+@app.post("/agents/velocity", response_model=AgentResponse, summary="VelocityAnalyzer")
+async def velocity(request: WarehouseReportRequest) -> AgentResponse:
+    return await _run_single_agent(run_velocity_analyzer, request)
 
 
-@app.post(
-    "/newsapi",
-    response_model=AgentResponse,
-    summary="Pulse",
-    description="Local news and events via NewsAPI.",
-)
-async def newsapi(request: TripRequest) -> AgentResponse:
-    return await run_pulse(request)
+@app.post("/agents/slot-guard", response_model=AgentResponse, summary="SlotGuard")
+async def slot_guard_route(request: WarehouseReportRequest) -> AgentResponse:
+    return await _run_single_agent(run_slot_guard, request)
+
+
+@app.post("/agents/pick-path", response_model=AgentResponse, summary="PickPathOptimizer")
+async def pick_path(request: WarehouseReportRequest) -> AgentResponse:
+    return await _run_single_agent(run_pick_path_optimizer, request)
+
+
+@app.post("/agents/expiry", response_model=AgentResponse, summary="ExpiryWatch")
+async def expiry(request: WarehouseReportRequest) -> AgentResponse:
+    return await _run_single_agent(run_expiry_watch, request)
+
+
+@app.post("/agents/slot-planner", response_model=AgentResponse, summary="SlotPlanner")
+async def slot_planner_route(request: WarehouseReportRequest) -> AgentResponse:
+    return await _run_single_agent(run_slot_planner, request)

@@ -1,4 +1,4 @@
-"""Canonical Travel Advisor API entry point — always loads code from this folder."""
+"""Canonical Warehouse Slotting API entry point."""
 
 from __future__ import annotations
 
@@ -10,8 +10,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import uvicorn
-
-from api.main import app
 
 if __name__ == "__main__":
     uvicorn.run(

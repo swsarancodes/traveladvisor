@@ -1,10 +1,15 @@
-# Travel Advisor – start FastAPI backend (Windows)
+# Warehouse Slotting Optimizer – start FastAPI backend (Windows)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 if (-not (Test-Path ".venv")) {
     Write-Host "Creating virtual environment with uv..."
     uv sync
+}
+
+if (-not (Test-Path "data\sample_movement.csv")) {
+    Write-Host "Generating synthetic movement data..."
+    uv run python scripts/generate_synthetic_data.py
 }
 
 $apiPort = if ($env:API_PORT) { $env:API_PORT } else { "8000" }

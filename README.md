@@ -1,51 +1,53 @@
-# Travel Advisor – Groq-Powered Multi-Agent Travel Intelligence
+# Warehouse Slotting Optimizer
 
-> *Five independent AI scouts. One epic journey. Built on Groq speed.*
+> *Five independent AI scouts. One daily slotting report. Built on Groq speed.*
 
-Travel Advisor is a modular **Travel Intelligence Platform** where 5 independent agents help users plan, explore, and experience any destination. Each agent specializes in one aspect of travel planning using a dedicated free data API + **Groq LLM** for synthesis.
+Warehouse Slotting Optimizer is a **multi-agent LLM platform** for warehouse managers. Submit inventory movement data (CSV/Excel or bundled synthetic sample) and five specialist agents analyze velocity, misplaced stock, pick paths, expiry risk, and re-slot recommendations.
+
+Used in the style of daily slotting reviews at large retail warehouses (D-Mart, Amazon FC operations).
 
 ## Architecture
 
 ```
-User → Streamlit / API client
+Warehouse Manager → API / file upload
          ↓ (parallel calls)
-    ┌────┴────┬────────┬──────────┬─────────────┐
-    │         │        │          │             │
-WeatherGuard TerraFacts Spotlight  Pulse   TrendVoyage
-    │         │        │          │             │
-OpenWeather REST     Geoapify   NewsAPI    TinyFish
-            Countries                      Search
+    ┌────┴────┬──────────┬────────────┬─────────────┐
+    │         │          │            │             │
+Velocity  SlotGuard  PickPath   ExpiryWatch  SlotPlanner
+Analyzer
          ↓
-    Groq LLM (shared model) → unified trip report
+    Groq LLM (shared model) → unified slotting report
 ```
 
 **Key principles:**
 - Agents are 100% independent — no shared state, no inter-agent communication
-- All agents use the same Groq model (`openai/gpt-oss-120b` by default)
-- Frontend calls all 5 endpoints in parallel
+- **LLM-only** — no external weather/news/geo APIs; only `GROQ_API_KEY` required
+- CSV/Excel parsed in Python, summarized, then passed to each agent
+- Synthetic demo data generated via script (no real WMS connection needed)
 
 ## The 5 Agents
 
-| Agent | Role | API |
-|-------|------|-----|
-| **WeatherGuard** | Forecast, safety, packing tips | [OpenWeather 2.5 (free)](https://openweathermap.org/api) |
-| **TerraFacts** | Culture, demographics, visas | [REST Countries](https://restcountries.com) |
-| **Spotlight** | Attractions & POIs | [Geoapify](https://api.geoapify.com) |
-| **Pulse** | Local news & events | [NewsAPI](https://newsapi.org) |
-| **TrendVoyage** | Trending travel ideas & community tips | [TinyFish Search API](https://search.tinyfish.ai) |
+| Agent | Role |
+|-------|------|
+| **VelocityAnalyzer** | Fast vs slow movers, ABC class, dead stock |
+| **SlotGuard** | Misplaced stock — wrong zone or slot tier |
+| **PickPathOptimizer** | Pick path efficiency, travel distance, golden zone use |
+| **ExpiryWatch** | Expiry risk, FEFO violations, near-expiry alerts |
+| **SlotPlanner** | Prioritized daily re-slot move list |
 
 ## Project Structure
 
 ```
 travel-advisor/
-├── agents/                 # 5 standalone agents
-├── core/                   # Groq client + shared utils
+├── agents/                 # 5 LLM-only warehouse agents
 ├── api/                    # FastAPI routes
-├── frontend/               # Streamlit dashboard
-├── schemas/                # Pydantic response models
-├── .env                    # API keys (copy from .env.example)
+├── core/                   # Groq client, parser, preprocessing, pipeline
+├── schemas/                # Pydantic models
+├── scripts/                # Synthetic data generator
+├── data/                   # Generated sample_movement.csv / .xlsx
+├── .env                    # GROQ_API_KEY (copy from .env.example)
 ├── pyproject.toml          # uv package manager
-└── run.sh / run.ps1        # Startup scripts
+└── run.ps1 / run.sh        # Startup scripts
 ```
 
 ## Quick Start
@@ -57,14 +59,22 @@ cd travel-advisor
 uv sync
 ```
 
-### 2. Configure environment
+### 2. Generate synthetic movement data
+
+```bash
+uv run python scripts/generate_synthetic_data.py
+```
+
+Creates `data/sample_movement.csv` and `data/sample_movement.xlsx` with intentional slotting issues for the agents to find.
+
+### 3. Configure environment
 
 ```bash
 cp .env.example .env
-# Fill in: GROQ_API_KEY, OPENWEATHER_API_KEY, TINYFISH_API_KEY, GEOAPIFY_KEY, NEWSAPI_KEY
+# Set GROQ_API_KEY
 ```
 
-### 3. Run
+### 4. Run
 
 **Windows (PowerShell):**
 ```powershell
@@ -77,40 +87,54 @@ chmod +x run.sh
 ./run.sh
 ```
 
-**Or run separately:**
-```bash
-uv run uvicorn api.main:app --reload --port 8000
-uv run streamlit run frontend/streamlit_app.py
-```
+Open **http://localhost:8000/docs**
 
-## API Endpoints (planned)
+## API Endpoints
 
-| Method | Endpoint | Agent |
-|--------|----------|-------|
-| `POST` | `/agents/weather-guard` | WeatherGuard |
-| `POST` | `/agents/terrafacts` | TerraFacts |
-| `POST` | `/agents/spotlight` | Spotlight |
-| `POST` | `/agents/pulse` | Pulse |
-| `POST` | `/agents/trendvoyage` | TrendVoyage |
-| `POST` | `/agents/all` | All 5 in parallel |
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/report` | Full report using sample data or `file_path` |
+| `POST` | `/report/upload` | Upload CSV/Excel + generate report |
+| `POST` | `/agents/velocity` | VelocityAnalyzer only |
+| `POST` | `/agents/slot-guard` | SlotGuard only |
+| `POST` | `/agents/pick-path` | PickPathOptimizer only |
+| `POST` | `/agents/expiry` | ExpiryWatch only |
+| `POST` | `/agents/slot-planner` | SlotPlanner only |
 
-## Response Schema
-
-Every agent returns a consistent JSON shape:
+### Example: report with bundled synthetic data
 
 ```json
+POST /report
 {
-  "agent": "weather_guard",
-  "status": "success",
-  "timestamp": "2026-06-16T12:00:00Z",
-  "destination": "Mumbai",
-  "data_summary": {},
-  "insights": "...",
-  "recommendations": ["..."],
-  "tips": ["..."],
-  "sources": ["Open-Meteo", "Groq Llama-3.3-70B"]
+  "warehouse_id": "DM-WH-042",
+  "period": "last_30_days",
+  "use_sample_data": true
 }
 ```
+
+### Example: upload your own file
+
+```
+POST /report/upload
+Form: warehouse_id=DM-WH-042, period=last_30_days, file=<movement.csv>
+```
+
+## Supported CSV/Excel Columns
+
+Flexible header aliases are supported:
+
+| Field | Accepted column names |
+|-------|---------------------|
+| SKU | `SKU`, `Item Code`, `Product ID` |
+| Product | `Product Name`, `Description` |
+| Slot | `Location`, `Bin`, `Slot`, `Rack` |
+| Zone | `Zone`, `Area` |
+| Picks | `Picks`, `Pick Count`, `Outbound Qty` |
+| Putaways | `Putaways`, `Inbound Qty` |
+| Last pick | `Last Pick Date`, `Last Movement` |
+| Expiry | `Expiry Date`, `Best Before` (optional) |
+| Stock | `On Hand`, `QOH`, `Stock` |
+| Distance | `Pick Distance (m)`, `Avg Pick Distance` |
 
 ## License
 

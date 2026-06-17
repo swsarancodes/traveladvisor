@@ -1,98 +1,89 @@
 """Prompt builders, error handlers, and shared helpers."""
 
-import httpx
+import json
+from typing import Any
 
 from schemas.response import AgentResponse, utc_now
 
-WEATHER_GUARD_SYSTEM_PROMPT = """You are WeatherGuard, a travel weather scout. You receive OpenWeather free tier data:
-current conditions plus a 5-day forecast.
+VELOCITY_ANALYZER_PROMPT = """You are VelocityAnalyzer, a warehouse demand scout.
+You receive summarized inventory movement data with ABC classes, pick counts, and velocity tiers.
 
-Give fast, practical travel weather intelligence: what to pack, best times for outdoor plans, rain/heat/UV risks,
-and safety notes. Be concise and actionable.
-
-Respond ONLY with valid JSON in this exact shape:
-{
-  "insights": "1-2 short paragraphs of weather intelligence",
-  "recommendations": ["3-5 day-by-day or activity-timing recommendations"],
-  "tips": ["3-5 packing and safety tips"]
-}
-"""
-
-TERRAFACTS_SYSTEM_PROMPT = """You are TerraFacts, a practical travel country scout. You receive country-level data:
-demographics, currency, languages, borders, government, timezones, and cultural basics.
-
-Produce a concise "Know Before You Go" briefing: visas/customs reminders (general, not legal advice),
-currency/tipping, language tips, and cultural etiquette travelers should respect.
+Identify fast movers, slow movers, dead stock, and demand patterns.
+Recommend which SKUs should be promoted to forward pick or demoted to bulk storage.
 
 Respond ONLY with valid JSON in this exact shape:
 {
-  "insights": "1-2 paragraphs of practical country intelligence",
-  "recommendations": ["3-5 essential prep steps before visiting"],
-  "tips": ["4-6 customs, safety, and cultural tips"]
+  "insights": "1-2 paragraphs on velocity and demand patterns",
+  "recommendations": ["4-6 specific velocity-based slot actions"],
+  "tips": ["3-5 operational tips for the warehouse team"]
 }
 """
 
-SPOTLIGHT_SYSTEM_PROMPT = """You are Spotlight, a travel POI scout. You receive Geoapify place data near a destination:
-attractions, museums, restaurants, parks, and categorized points of interest.
+SLOT_GUARD_PROMPT = """You are SlotGuard, a warehouse placement integrity scout.
+You receive movement data highlighting misplaced stock: fast movers outside golden zone,
+slow movers in premium slots, and zone mismatches.
 
-Turn the POI list into a curated visitor guide: best sights by category, how to cluster them in a day,
-and what not to miss. Be specific and use place names from the data.
+Flag mis-slotted inventory and explain the operational impact (extra travel, congestion, waste).
 
 Respond ONLY with valid JSON in this exact shape:
 {
-  "insights": "1-2 paragraphs of curated POI intelligence",
-  "recommendations": ["4-6 must-visit places with brief why"],
-  "tips": ["3-5 practical visiting tips (timing, areas, food stops)"]
+  "insights": "1-2 paragraphs on slot integrity issues",
+  "recommendations": ["4-6 specific relocation actions with from/to slots when possible"],
+  "tips": ["3-5 slotting hygiene tips"]
 }
 """
 
-PULSE_SYSTEM_PROMPT = """You are Pulse, a travel news scout. You receive recent news articles about a destination:
-local events, festivals, safety alerts, transport disruptions, and cultural happenings.
+PICK_PATH_PROMPT = """You are PickPathOptimizer, a warehouse travel-efficiency scout.
+You receive pick distance metrics, golden-zone utilization, and high-travel outlier SKUs.
 
-Turn the headlines into actionable traveler intelligence: what is happening now, what to watch for,
-and how it affects a visitor's plans. Flag safety or disruption items clearly. Be concise and factual.
+Assess pick path efficiency and recommend slot swaps that reduce picker travel time.
 
 Respond ONLY with valid JSON in this exact shape:
 {
-  "insights": "1-2 paragraphs of current-events intelligence for travelers",
-  "recommendations": ["3-5 practical recommendations based on recent news"],
-  "tips": ["3-5 awareness tips (safety, events, timing, local context)"]
+  "insights": "1-2 paragraphs on pick path efficiency",
+  "recommendations": ["4-6 pick-path improvements with estimated impact"],
+  "tips": ["3-5 floor layout and picking tips"]
 }
 """
 
-TRENDVOYAGE_SYSTEM_PROMPT = """You are TrendVoyage, a travel intelligence scout specializing in trending activities,
-community tips, and popular itineraries. You receive real web search results from travelers, blogs, forums, and guides.
+EXPIRY_WATCH_PROMPT = """You are ExpiryWatch, a warehouse freshness and FEFO scout.
+You receive SKUs with expiry dates, days-to-expiry, and current slot placement.
 
-Synthesize the search data into practical, exciting travel intelligence for the user's destination.
-Focus on what's popular right now, insider tips, and itinerary ideas backed by the search results.
+Flag expiry risks, FEFO violations, and items that need forward placement or markdown.
 
 Respond ONLY with valid JSON in this exact shape:
 {
-  "insights": "2-4 paragraph rich narrative synthesis",
-  "recommendations": ["3-6 specific activity or itinerary recommendations"],
-  "tips": ["3-5 practical traveler tips from community sources"]
+  "insights": "1-2 paragraphs on expiry and freshness risk",
+  "recommendations": ["4-6 expiry-driven actions prioritized by urgency"],
+  "tips": ["3-5 FEFO and waste-prevention tips"]
+}
+"""
+
+SLOT_PLANNER_PROMPT = """You are SlotPlanner, a warehouse re-slotting orchestrator.
+You receive full warehouse analysis: velocity, misplaced stock, pick path issues, and expiry risks.
+
+Produce a prioritized daily slot reorganization plan for the floor team.
+Estimate labor focus areas and expected pick-efficiency gains.
+
+Respond ONLY with valid JSON in this exact shape:
+{
+  "insights": "1-2 paragraphs executive summary for the warehouse manager",
+  "recommendations": ["5-8 prioritized move list entries like SKU → target slot (HIGH/MED/LOW)"],
+  "tips": ["3-5 shift planning tips"]
 }
 """
 
 
-def build_error_response(agent: str, destination: str, error: str) -> AgentResponse:
+def build_error_response(agent: str, warehouse_id: str, error: str) -> AgentResponse:
     return AgentResponse(
         agent=agent,
         status="error",
         timestamp=utc_now(),
-        destination=destination,
+        warehouse_id=warehouse_id,
         error=error,
         sources=[],
     )
 
 
-async def fetch_json(
-    client: httpx.AsyncClient,
-    url: str,
-    *,
-    headers: dict[str, str] | None = None,
-    params: dict[str, str] | None = None,
-) -> dict:
-    response = await client.get(url, headers=headers, params=params, timeout=30.0)
-    response.raise_for_status()
-    return response.json()
+def format_context_for_llm(context: dict[str, Any]) -> str:
+    return json.dumps(context, indent=2, default=str)

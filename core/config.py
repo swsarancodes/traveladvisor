@@ -9,6 +9,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = PROJECT_ROOT / ".env"
+DATA_DIR = PROJECT_ROOT / "data"
+SAMPLE_CSV = DATA_DIR / "sample_movement.csv"
+SAMPLE_XLSX = DATA_DIR / "sample_movement.xlsx"
 
 load_dotenv(ENV_FILE)
 
@@ -27,13 +30,6 @@ class Settings(BaseSettings):
     groq_top_p: float = 1.0
     groq_reasoning_effort: Literal["low", "medium", "high"] = "medium"
     groq_stream: bool = False
-
-    openweather_api_key: str = ""
-    restcountries_api_key: str = ""
-
-    geoapify_key: str = ""
-    newsapi_key: str = ""
-    tinyfish_api_key: str = ""
 
     api_host: str = "0.0.0.0"
     api_port: int = 8000

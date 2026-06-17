@@ -1,0 +1,26 @@
+"""SlotGuard – misplaced stock detection (LLM-only)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from agents.base import run_llm_agent
+from core.utils import SLOT_GUARD_PROMPT
+from schemas.response import AgentResponse
+
+AGENT_NAME = "slot_guard"
+
+
+async def run_slot_guard(
+    warehouse_id: str,
+    period: str,
+    context: dict[str, Any],
+) -> AgentResponse:
+    return await run_llm_agent(
+        AGENT_NAME,
+        "SlotGuard",
+        SLOT_GUARD_PROMPT,
+        warehouse_id,
+        period,
+        context,
+    )
